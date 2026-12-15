@@ -10,3 +10,11 @@ Thumbs.db
 # Fichiers techniques créés automatiquement par Jupyter et Python
 .ipynb_checkpoints/
 __pycache__/
+
+# Fichiers générés à l'exécution
+/api/.serveur.pid
+/api.log
+/pipeline.log
+
+# Rapport Power BI conservé en local
+/powerbi/*.pbix
