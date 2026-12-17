@@ -1,6 +1,6 @@
 # Veille tarifaire des spiritueux chez Whiskies du Monde
 
-Projet final Data Analyst · DataSuits · Collecte et préparation terminées · Base MySQL chargée · API REST testée en local
+Projet final Data Analyst · DataSuits · Collecte, préparation et stockage terminés · API REST testée en local · Analyse et simulation 2027 réalisées dans Power BI
 
 ## 1. Contexte et problématique
 
@@ -14,8 +14,11 @@ Whiskies du Monde (WDM) distribue des spiritueux et communique des prix marketin
 |---|---|---|
 | Écart au PMC en euros et en pourcentage | Prix relevé TTC moins PMC TTC pour le même EAN. L’écart en pourcentage rapporte cette différence au PMC TTC. | Repérer les écarts par produit et enseigne. |
 | Accise et cotisation par bouteille | Appliquer chaque barème pertinent au volume d’alcool pur de la bouteille, calculé à partir de la contenance et du degré du catalogue. | Suivre les montants calculés selon les barèmes 2024 à 2026. |
-| Surcoût fiscal estimé en 2027 | Comparer les montants par bouteille du scénario 2027 et du barème 2026. La règle d’indexation et la période d’IPC à retenir restent à vérifier. | Estimer l’effet de la revalorisation pour la revue tarifaire. |
-| Références à examiner | Compter les références distinctes qui répondent aux critères de sélection, à définir lors de l’analyse. | Prioriser les produits à examiner. |
+| Surcoût fiscal estimé en 2027 | Comparer les montants par bouteille des barèmes 2026 et du scénario 2027, construit à partir d’une hypothèse de revalorisation de +0,9 % (variation de l’IPC hors tabac entre 2024 et 2025). | Estimer l’effet de la revalorisation pour la revue tarifaire. |
+| Couverture du catalogue | Nombre de références WDM distinctes ayant au moins un prix apparié, rapporté au nombre de références du périmètre. | Mesurer la couverture de la veille. |
+| Prix supérieurs au PMC | Nombre de prix comparables strictement supérieurs au PMC, rapporté au nombre de prix comparables. | Identifier les écarts susceptibles de pénaliser le positionnement tarifaire. |
+| Poids des taxes dans le PMC 2026 | Rapport entre les droits d’accise et la cotisation par bouteille et le PMC TTC 2026. | Identifier les références les plus exposées proportionnellement. |
+| Impact financier annuel estimé | Surcoût fiscal moyen par bouteille multiplié par le volume annuel simulé, avec répartition uniforme entre les références sélectionnées. | Aider à préparer la revue tarifaire en l’absence de volumes réels. |
 
 ## 3. Sources de données
 
@@ -39,7 +42,7 @@ Le notebook documente le diagnostic et les transformations. `scripts/pipeline.py
 
 Pour les barèmes, le pipeline lit les tableaux HTML des articles 4 et 7 et extrait le tarif de la phrase de l’article 6. Il vérifie la présence des trois années et l’absence de valeurs manquantes. Le journal indique le tarif rhum DOM extrait pour chaque année.
 
-La jointure de contrôle par EAN conserve les **37 relevés**. **29 observations** correspondent à une référence du catalogue WDM filtré. Les **8 sans correspondance**, toutes chez Carrefour, sont conservées dans le fichier des relevés. La comparaison au PMC portera sur les observations appariées.
+La jointure de contrôle par EAN conserve les **37 relevés**. **29 observations** correspondent à une référence du catalogue WDM filtré. Les **8 sans correspondance**, toutes chez Carrefour, sont conservées dans le fichier des relevés. La comparaison au PMC porte uniquement sur les observations appariées.
 
 Deux exécutions du pipeline ont donné les mêmes résultats de contrôle et les mêmes volumes d’export.
 
@@ -120,11 +123,49 @@ La matrice de contrôle affiche les désignations et les pays du catalogue, puis
 
 La table `Mesures_WDM` regroupe les mesures DAX. Le contrôle de couverture sans filtre donne **19 références avec un prix relevé sur 42**, soit **45,24 %**.
 
-La page **Impact fiscal 2027** présente la hausse fiscale estimée, les écarts par bouteille et le poids fiscal rapporté au PMC 2026. Elle comprend des filtres Famille, Marque et Pays, un nuage de points avec des info-bulles par référence et une simulation annuelle de 1 000 à 100 000 bouteilles. Le tarif particulier est disponible dans la réponse de `/baremes`. Le rapport présente un scénario de simulation qui retient le tarif particulier pour les références concernées. L’éligibilité de ces références reste à confirmer.
+Le rapport Power BI est organisé en trois pages :
 
-## 10. Résultats et vérifications
+- **Veille tarifaire** : couverture du catalogue, écart moyen au PMC, proportion de prix supérieurs au PMC, répartition des prix et écarts par référence. Les filtres permettent d’affiner l’analyse par enseigne, famille, marque et pays. Un paramètre de champs permet de changer l’axe d’analyse d’un même graphique.
+- **Impact fiscal 2027** : hausse fiscale simulée, surcoût moyen et maximal par bouteille, poids des droits d’accise et de la cotisation dans le PMC TTC 2026. Des filtres Famille, Marque et Pays, un nuage de points avec info-bulles et un simulateur de 1 000 à 100 000 bouteilles permettent d’explorer différents scénarios.
+- **Analyse détaillée par référence** : accès au détail d’un produit depuis les deux autres pages, grâce à l’extraction (drill-through). La page regroupe les caractéristiques du produit, les prix par enseigne, les écarts au PMC, la fiscalité estimée pour 2027 et l’origine géographique. Les données tarifaires non relevées restent vides.
 
-Sur les 37 relevés conservés, 29 prix peuvent être comparés au PMC de 19 références distinctes. Cela représente 45,24 % des 42 références du catalogue étudié. Dans cet échantillon, l’écart moyen (prix relevé moins PMC) est de +0,68 € pour les whiskies et de +0,09 € pour les rhums.
+### Hypothèses de la simulation fiscale 2027
+
+L’IPC hors tabac publié par l’INSEE est passé de **118,76 en 2024 à 119,82 en 2025**, soit une variation publiée de **+0,9 %**. Cette variation est appliquée aux barèmes fiscaux de 2026 pour construire le scénario 2027 ; il ne s’agit pas de barèmes définitifs.
+
+Le volume d’alcool pur est calculé à partir de la contenance et du degré d’alcool. Les droits d’accise et la cotisation sont ensuite calculés à partir des barèmes correspondants. Le modèle retient le tarif particulier pour les références Longueteau identifiées comme concernées, sous réserve de confirmation de leur éligibilité au régime applicable. Les droits et cotisations sont comparés entre 2026 et le scénario 2027, hors TVA.
+
+Le simulateur annuel suppose, faute de volumes de ventes réels, une répartition uniforme des bouteilles vendues entre les références sélectionnées. Il ne constitue pas une prévision des ventes.
+
+## 10. Résultats, recommandations et vérifications
+
+### Veille tarifaire
+
+Sur les 37 relevés conservés, 29 prix peuvent être comparés au PMC de 19 références distinctes. Cela représente **45,24 %** des 42 références du catalogue étudié. Sur les prix appariés, l’écart moyen au PMC est de **+2,91 %** et **44,83 %** des prix (13 sur 29) sont supérieurs aux PMC. L’écart moyen en euros est de +0,68 € pour les whiskies et de +0,09 € pour les rhums.
+
+- **Carrefour** : écart moyen de +5,07 % au PMC ; +7,75 % pour les whiskies et −4,76 % pour les rhums.
+- **E.Leclerc** : écart moyen de +0,89 % au PMC. Pour les rhums, l’écart moyen est de +11,69 % avec Longueteau et de −12,57 % sans Longueteau. Les références Le 55 (+55,13 %) et Le 40 (+41,00 %) expliquent une partie importante de cet écart.
+- **Fondaudège Héritage** : +14,35 % chez Carrefour et −3,28 % chez E.Leclerc par rapport au même PMC.
+
+### Simulation fiscale 2027
+
+| Indicateur | Résultat |
+|---|---:|
+| Revalorisation fiscale simulée | +0,9 % |
+| Surcoût fiscal moyen par bouteille | +0,06 € |
+| Surcoût fiscal maximal par bouteille (arrondi) | +0,07 € |
+| Poids maximal des droits d’accise et de la cotisation dans le PMC TTC 2026 | 34,52 % |
+| Impact annuel simulé pour 50 000 bouteilles, toutes références du périmètre | 3 060,58 € |
+
+L’impact annuel est calculé à partir du surcoût moyen non arrondi. Il repose sur un volume fictif réparti uniformément entre les références.
+
+### Recommandations pour la revue tarifaire 2027
+
+1. **Investiguer les écarts Longueteau chez E.Leclerc** : échanger avec le revendeur pour comprendre l’origine des écarts. WDM tient déjà compte du tarif d’accise réduit dans ses PMC ; sa prise en compte chez le revendeur constitue une piste à vérifier, et non une cause démontrée.
+2. **Adapter les actions commerciales** selon les enseignes, les familles et les références, en tenant compte des différences de positionnement tarifaire. Le PMC reste un prix conseillé, non imposé aux revendeurs.
+3. **Examiner en priorité les références à faible PMC**, pour lesquelles une hausse fiscale comparable pèse proportionnellement davantage. Croiser les surcoûts estimés avec les volumes de ventes et les marges réelles avant de décider d’absorber ou de répercuter la hausse.
+
+### Vérification des compétences
 
 | Compétence | Éléments à consulter |
 | --- | --- |
@@ -134,19 +175,20 @@ Sur les 37 relevés conservés, 29 prix peuvent être comparés au PMC de 19 ré
 | C4 · Stockage MySQL | Script de création des tables, dictionnaire de données, MCD, MPD et notebook d’import |
 | C5 · Mise à disposition | Code FastAPI, documentation de l’API et notebook de tests |
 
-## 11. Périmètre et diffusion
+## 11. Périmètre, limites et diffusion
 
-- Les prix relevés décrivent les offres observées le 30 novembre 2026. Les résultats s’interprètent à l’échelle de cet échantillon.
+- Les prix relevés décrivent les offres observées sur les sites des deux enseignes le 30 novembre 2026. Il s’agit d’une observation ponctuelle, qui couvre 19 références sur 42 ; les 8 observations non appariées restent exclues de la comparaison au PMC. Les résultats ne sont pas représentatifs de l’ensemble du marché.
 - Les trois tarifs d’accise rhum DOM sont **933,78 €/hlap en 2024**, **950,12 €/hlap en 2025** et **966,75 €/hlap en 2026**. Les trois références Longueteau identifiées par la nomenclature `22084031` restent à vérifier au regard des conditions du régime métropolitain.
 - Les calculs utilisent les barèmes officiels et le volume d’alcool pur calculé à partir du degré et de la contenance. Les montants des droits et des vignettes du fichier source WDM servent uniquement au contrôle de cohérence.
-- Le montant 2027 sera présenté comme une simulation dont les hypothèses seront documentées.
-- La publication du catalogue et des PMC suit le périmètre de l’accord donné par WDM. Les conditions de publication des relevés des enseignes restent à clarifier, y compris pour le rapport Power BI.
+- L’étude porte uniquement sur les produits WDM. Une extension à des produits concurrents, à de nouvelles enseignes et à plusieurs dates de relevé permettrait de mieux évaluer le positionnement des PMC.
+- La fiscalité 2027 est simulée sur la base de l’hypothèse de +0,9 %. Les volumes de ventes et les marges réelles ne sont pas disponibles ; leur intégration permettrait de fiabiliser la simulation et les recommandations.
+- L’utilisation et la diffusion du catalogue et des PMC suivent le périmètre de l’accord donné par WDM pour ce projet. Les relevés ponctuels des enseignes sont utilisés pour l’étude et sa présentation au jury, sans reproduire leurs photographies ni leurs descriptions commerciales. Ils ne sont pas destinés à une diffusion publique ; les fichiers, captures et rapports contenant ces données respectent le même périmètre de partage.
 
 ### Fichiers et accès au dépôt
 
 Les scripts et notebooks documentent la chaîne de traitement. La reproduction intégrale nécessite les fichiers d’entrée WDM et les relevés utilisés pour l’étude. Leur partage dépend du périmètre autorisé. Les CSV préparés qui reprennent ces données et le rapport Power BI suivent le même périmètre.
 
-Les identifiants MySQL, la clé API, les identifiants PISTE et leurs jetons se configurent localement. Le fichier `.env` et les sorties qui exposent des valeurs réelles sont exclus du dépôt.
+Les identifiants MySQL, la clé API, les identifiants PISTE et leurs jetons se configurent localement. Le fichier `.env` et les sorties qui exposent des valeurs réelles sont exclus du dépôt GitHub et de l’archive de soutenance. Pour configurer une nouvelle installation, créer un fichier `.env` local avec les variables nécessaires ; un fichier `.env.example` peut servir de modèle à condition de ne contenir aucun secret. Vérifier également l’absence de clés enregistrées dans les notebooks, les journaux et les requêtes Power Query avant tout partage.
 
 ## 12. Utilisation de l’IA
 
